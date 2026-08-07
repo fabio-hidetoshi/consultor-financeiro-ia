@@ -80,28 +80,23 @@ export async function fetchTransactions(accountId: string): Promise<PluggyTransa
   const apiKey = await getPluggyApiKey();
 
   const all: PluggyTransaction[] = [];
-  let page = 1;
-  let totalPages = 1;
+  let after: string | null = null;
 
   do {
-    const res = await fetch(
-      `${PLUGGY_API_URL}/transactions?accountId=${accountId}&page=${page}&pageSize=500`,
-      { headers: { "X-API-KEY": apiKey } },
-    );
+    const url = new URL(`${PLUGGY_API_URL}/v2/transactions`);
+    url.searchParams.set("accountId", accountId);
+    if (after) url.searchParams.set("after", after);
+
+    const res = await fetch(url, { headers: { "X-API-KEY": apiKey } });
 
     if (!res.ok) {
       throw new Error(`Pluggy transactions fetch failed: ${res.status} ${await res.text()}`);
     }
 
-    const data = (await res.json()) as {
-      results: PluggyTransaction[];
-      page: number;
-      totalPages: number;
-    };
+    const data = (await res.json()) as { results: PluggyTransaction[]; next: string | null };
     all.push(...data.results);
-    totalPages = data.totalPages;
-    page += 1;
-  } while (page <= totalPages);
+    after = data.next ? new URL(data.next, PLUGGY_API_URL).searchParams.get("after") : null;
+  } while (after);
 
   return all;
 }
