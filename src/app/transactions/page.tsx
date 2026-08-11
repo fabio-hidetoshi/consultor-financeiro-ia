@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import NavTabs from "@/components/NavTabs";
+import ChatWidget from "@/components/ChatWidget";
 
 type Transaction = {
   id: string;
@@ -111,7 +113,9 @@ export default function TransactionsPage() {
     v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-10">
+    <>
+      <NavTabs />
+      <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-10">
       <header>
         <h1 className="text-2xl font-semibold">Lançamentos</h1>
         <p className="mt-1 text-sm opacity-70">
@@ -228,6 +232,8 @@ export default function TransactionsPage() {
           </ul>
         )}
       </section>
-    </main>
+      </main>
+      <ChatWidget />
+    </>
   );
 }

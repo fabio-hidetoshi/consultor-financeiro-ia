@@ -15,6 +15,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { useIsDark } from "@/hooks/use-color-scheme";
 import { categoricalColor, chrome, sequentialBlueLight, sequentialBlueDark } from "@/lib/palette";
+import NavTabs from "@/components/NavTabs";
 
 type Transaction = {
   id: string;
@@ -124,20 +125,25 @@ export default function DashboardPage() {
 
   if (transactions.length === 0) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-        <p>Nenhuma transação encontrada ainda.</p>
-        <button
-          onClick={() => router.push("/transactions")}
-          className="rounded bg-black px-4 py-2 text-white dark:bg-white dark:text-black"
-        >
-          Adicionar lançamento
-        </button>
-      </main>
+      <>
+        <NavTabs />
+        <main className="mx-auto flex min-h-[80vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
+          <p>Nenhuma transação encontrada ainda.</p>
+          <button
+            onClick={() => router.push("/transactions")}
+            className="rounded bg-black px-4 py-2 text-white dark:bg-white dark:text-black"
+          >
+            Adicionar lançamento
+          </button>
+        </main>
+      </>
     );
   }
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10">
+    <>
+      <NavTabs />
+      <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10">
       <header>
         <h1 className="text-2xl font-semibold">Dashboard financeiro</h1>
         <p className="mt-1 text-sm opacity-70">
@@ -261,6 +267,7 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
-    </main>
+      </main>
+    </>
   );
 }
