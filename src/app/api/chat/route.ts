@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { groq, CHAT_MODEL } from "@/lib/groq";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getUserFromRequest } from "@/lib/auth-server";
+import { isRateLimited } from "@/lib/rate-limit";
+
+const CHAT_RATE_LIMIT_PER_MINUTE = 10;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -93,6 +96,13 @@ export async function POST(req: NextRequest) {
   const user = await getUserFromRequest(req);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (isRateLimited(user.id, CHAT_RATE_LIMIT_PER_MINUTE)) {
+    return NextResponse.json(
+      { error: "Muitas mensagens em pouco tempo. Aguarde um minuto e tente de novo." },
+      { status: 429 },
+    );
   }
 
   const { messages } = (await req.json()) as { messages: ChatMessage[] };
