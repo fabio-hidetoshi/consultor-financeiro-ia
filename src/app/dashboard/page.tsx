@@ -16,6 +16,8 @@ import { supabase } from "@/lib/supabase";
 import { useIsDark } from "@/hooks/use-color-scheme";
 import { categoricalColor, chrome, sequentialBlueLight, sequentialBlueDark } from "@/lib/palette";
 import NavTabs from "@/components/NavTabs";
+import { Skeleton } from "@/components/Skeleton";
+import { computeCategoryTotals, computeMonthlyExpenseTotals } from "@/lib/finance";
 
 type Transaction = {
   id: string;
@@ -77,16 +79,10 @@ export default function DashboardPage() {
     load();
   }, [router]);
 
-  const categoryTotals = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const t of transactions) {
-      if (t.amount >= 0) continue;
-      if (!t.date.startsWith(selectedMonthKey)) continue;
-      const key = t.category ?? "Sem categoria";
-      totals.set(key, (totals.get(key) ?? 0) + Math.abs(t.amount));
-    }
-    return totals;
-  }, [transactions, selectedMonthKey]);
+  const categoryTotals = useMemo(
+    () => computeCategoryTotals(transactions, selectedMonthKey),
+    [transactions, selectedMonthKey],
+  );
 
   const categoryColorByName = useMemo(() => {
     const names = [...categoryTotals.keys()].sort((a, b) => a.localeCompare(b));
@@ -106,21 +102,14 @@ export default function DashboardPage() {
   }, [categoryTotals]);
 
   const monthlyChartData = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const t of transactions) {
-      if (t.amount >= 0) continue;
-      const key = t.date.slice(0, 7);
-      totals.set(key, (totals.get(key) ?? 0) + Math.abs(t.amount));
-    }
     const months: string[] = [];
     for (let i = 5; i >= 0; i--) {
       const d = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() - i, 1);
       months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
     }
-    return months.map((key) => ({
-      key,
-      label: MONTH_LABELS[Number(key.slice(5, 7)) - 1],
-      value: totals.get(key) ?? 0,
+    return computeMonthlyExpenseTotals(transactions, months).map((row) => ({
+      ...row,
+      label: MONTH_LABELS[Number(row.key.slice(5, 7)) - 1],
     }));
   }, [transactions, selectedMonth]);
 
@@ -130,9 +119,17 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p>Carregando...</p>
-      </main>
+      <>
+        <NavTabs />
+        <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-4 w-40" />
+          </div>
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-52 w-full" />
+        </main>
+      </>
     );
   }
 
@@ -157,7 +154,7 @@ export default function DashboardPage() {
     <>
       <NavTabs />
       <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Dashboard financeiro</h1>
           <p className="mt-1 text-sm opacity-70">

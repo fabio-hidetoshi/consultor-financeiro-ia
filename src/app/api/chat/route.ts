@@ -3,6 +3,7 @@ import { groq, CHAT_MODEL } from "@/lib/groq";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getUserFromRequest } from "@/lib/auth-server";
 import { isRateLimited } from "@/lib/rate-limit";
+import { computeCategoryTotals, savedSince } from "@/lib/finance";
 
 const CHAT_RATE_LIMIT_PER_MINUTE = 10;
 
@@ -29,7 +30,6 @@ async function buildFinancialContext(userId: string): Promise<string> {
   const now = new Date();
   const todayISO = now.toISOString().slice(0, 10);
   const monthlyTotals = new Map<string, { income: number; expense: number }>();
-  const categoryTotalsThisMonth = new Map<string, number>();
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
   for (const t of transactions) {
@@ -38,13 +38,9 @@ async function buildFinancialContext(userId: string): Promise<string> {
     if (t.amount >= 0) entry.income += t.amount;
     else entry.expense += Math.abs(t.amount);
     monthlyTotals.set(monthKey, entry);
-
-    if (monthKey === currentMonthKey && t.amount < 0) {
-      const cat = t.category ?? "Sem categoria";
-      categoryTotalsThisMonth.set(cat, (categoryTotalsThisMonth.get(cat) ?? 0) + Math.abs(t.amount));
-    }
   }
 
+  const categoryTotalsThisMonth = computeCategoryTotals(transactions, currentMonthKey);
   const monthsSorted = [...monthlyTotals.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-6);
   const categoriesSorted = [...categoryTotalsThisMonth.entries()].sort((a, b) => b[1] - a[1]);
 
@@ -56,10 +52,7 @@ async function buildFinancialContext(userId: string): Promise<string> {
     !goals || goals.length === 0
       ? ["Nenhuma meta de economia cadastrada."]
       : goals.map((g) => {
-          const createdDate = g.created_at.slice(0, 10);
-          const saved = transactions
-            .filter((t) => t.date >= createdDate)
-            .reduce((sum, t) => sum + t.amount, 0);
+          const saved = savedSince(transactions, g.created_at);
           const pct = ((Math.max(0, saved) / g.target_amount) * 100).toFixed(0);
           return `- ${g.name}: guardou R$${fmt(Math.max(0, saved))} de R$${fmt(g.target_amount)} (${pct}%)${g.target_date ? `, prazo ${g.target_date}` : ""}`;
         });

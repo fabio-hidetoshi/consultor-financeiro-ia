@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import NavTabs from "@/components/NavTabs";
 import ChatWidget from "@/components/ChatWidget";
+import { useToast } from "@/components/Toast";
+import { Skeleton } from "@/components/Skeleton";
+import { addMonthsISO } from "@/lib/finance";
 
 type Transaction = {
   id: string;
@@ -34,17 +37,9 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function addMonthsISO(dateStr: string, months: number) {
-  const d = new Date(dateStr + "T00:00:00");
-  const day = d.getDate();
-  d.setMonth(d.getMonth() + months);
-  // handle month-end overflow (e.g. Jan 31 + 1 month should not become Mar 3)
-  if (d.getDate() !== day) d.setDate(0);
-  return d.toISOString().slice(0, 10);
-}
-
 export default function TransactionsPage() {
   const router = useRouter();
+  const { showError, showSuccess } = useToast();
   const [userId, setUserId] = useState<string | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,7 +52,6 @@ export default function TransactionsPage() {
   const [date, setDate] = useState(todayISO());
   const [recurring, setRecurring] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -70,11 +64,6 @@ export default function TransactionsPage() {
     });
   }, [router]);
 
-  useEffect(() => {
-    if (editingId) return;
-    setCategory(type === "expense" ? EXPENSE_CATEGORIES[0] : INCOME_CATEGORIES[0]);
-  }, [type, editingId]);
-
   async function loadTransactions() {
     setLoading(true);
     const { data } = await supabase
@@ -86,14 +75,18 @@ export default function TransactionsPage() {
     setLoading(false);
   }
 
+  function selectType(newType: "expense" | "income") {
+    setType(newType);
+    setCategory(newType === "expense" ? EXPENSE_CATEGORIES[0] : INCOME_CATEGORIES[0]);
+  }
+
   function resetForm() {
     setEditingId(null);
-    setType("expense");
+    selectType("expense");
     setDescription("");
     setAmount("");
     setDate(todayISO());
     setRecurring(false);
-    setError(null);
   }
 
   function startEdit(t: Transaction) {
@@ -104,18 +97,16 @@ export default function TransactionsPage() {
     setCategory(t.category ?? EXPENSE_CATEGORIES[0]);
     setDate(t.date);
     setRecurring(false);
-    setError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!userId) return;
-    setError(null);
 
     const parsed = Number(amount.replace(",", "."));
     if (!description.trim() || !parsed || parsed <= 0) {
-      setError("Preencha a descrição e um valor válido maior que zero.");
+      showError("Preencha a descrição e um valor válido maior que zero.");
       return;
     }
 
@@ -129,9 +120,10 @@ export default function TransactionsPage() {
         .eq("id", editingId);
       setSaving(false);
       if (updateError) {
-        setError(updateError.message);
+        showError(updateError.message);
         return;
       }
+      showSuccess("Lançamento atualizado.");
     } else {
       const recurringGroupId = recurring ? crypto.randomUUID() : null;
       const monthCount = recurring ? RECURRING_MONTHS_AHEAD + 1 : 1;
@@ -147,9 +139,10 @@ export default function TransactionsPage() {
       const { error: insertError } = await supabase.from("transactions").insert(rows);
       setSaving(false);
       if (insertError) {
-        setError(insertError.message);
+        showError(insertError.message);
         return;
       }
+      showSuccess(recurring ? "Lançamentos recorrentes adicionados." : "Lançamento adicionado.");
     }
 
     resetForm();
@@ -157,7 +150,11 @@ export default function TransactionsPage() {
   }
 
   async function handleDelete(id: string) {
-    await supabase.from("transactions").delete().eq("id", id);
+    const { error } = await supabase.from("transactions").delete().eq("id", id);
+    if (error) {
+      showError(error.message);
+      return;
+    }
     setTransactions((prev) => prev.filter((t) => t.id !== id));
     if (editingId === id) resetForm();
   }
@@ -168,7 +165,7 @@ export default function TransactionsPage() {
   return (
     <>
       <NavTabs />
-      <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-10">
+      <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-10 pb-28">
         <header>
           <h1 className="text-2xl font-semibold">Lançamentos</h1>
           <p className="mt-1 text-sm opacity-70">
@@ -180,7 +177,7 @@ export default function TransactionsPage() {
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => setType("expense")}
+              onClick={() => selectType("expense")}
               className={`flex-1 rounded px-3 py-2 text-sm ${
                 type === "expense"
                   ? "bg-black text-white dark:bg-white dark:text-black"
@@ -191,7 +188,7 @@ export default function TransactionsPage() {
             </button>
             <button
               type="button"
-              onClick={() => setType("income")}
+              onClick={() => selectType("income")}
               className={`flex-1 rounded px-3 py-2 text-sm ${
                 type === "income"
                   ? "bg-black text-white dark:bg-white dark:text-black"
@@ -248,8 +245,6 @@ export default function TransactionsPage() {
             </label>
           )}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
           <div className="flex gap-2">
             <button
               type="submit"
@@ -275,13 +270,17 @@ export default function TransactionsPage() {
             Últimos lançamentos
           </h2>
           {loading ? (
-            <p className="text-sm opacity-60">Carregando...</p>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
           ) : transactions.length === 0 ? (
             <p className="text-sm opacity-60">Nenhum lançamento ainda.</p>
           ) : (
             <ul className="divide-y divide-black/10 dark:divide-white/10">
               {transactions.map((t) => (
-                <li key={t.id} className="flex items-center justify-between py-2 text-sm">
+                <li key={t.id} className="flex flex-col gap-1 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p>
                       {t.description}
@@ -297,7 +296,7 @@ export default function TransactionsPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span
-                      className="tabular-nums font-medium"
+                      className="tabular-nums font-medium whitespace-nowrap"
                       style={{ color: t.amount < 0 ? undefined : "#0ca30c" }}
                     >
                       {formatBRL(t.amount)}

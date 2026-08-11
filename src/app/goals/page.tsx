@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import NavTabs from "@/components/NavTabs";
+import { Skeleton } from "@/components/Skeleton";
+import { useToast } from "@/components/Toast";
+import { savedSince } from "@/lib/finance";
 
 type Goal = {
   id: string;
@@ -24,6 +27,7 @@ function todayISO() {
 
 export default function GoalsPage() {
   const router = useRouter();
+  const { showError, showSuccess } = useToast();
   const [loading, setLoading] = useState(true);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -32,7 +36,6 @@ export default function GoalsPage() {
   const [targetAmount, setTargetAmount] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     load();
@@ -56,20 +59,12 @@ export default function GoalsPage() {
     setLoading(false);
   }
 
-  function savedSince(createdAt: string) {
-    const createdDate = createdAt.slice(0, 10);
-    return transactions
-      .filter((t) => t.date >= createdDate)
-      .reduce((sum, t) => sum + t.amount, 0);
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
 
     const parsed = Number(targetAmount.replace(",", "."));
     if (!name.trim() || !parsed || parsed <= 0) {
-      setError("Preencha o nome da meta e um valor válido maior que zero.");
+      showError("Preencha o nome da meta e um valor válido maior que zero.");
       return;
     }
 
@@ -86,10 +81,11 @@ export default function GoalsPage() {
     setSaving(false);
 
     if (insertError) {
-      setError(insertError.message);
+      showError(insertError.message);
       return;
     }
 
+    showSuccess("Meta criada.");
     setName("");
     setTargetAmount("");
     setTargetDate("");
@@ -97,7 +93,11 @@ export default function GoalsPage() {
   }
 
   async function handleDelete(id: string) {
-    await supabase.from("goals").delete().eq("id", id);
+    const { error } = await supabase.from("goals").delete().eq("id", id);
+    if (error) {
+      showError(error.message);
+      return;
+    }
     setGoals((prev) => prev.filter((g) => g.id !== id));
   }
 
@@ -108,8 +108,13 @@ export default function GoalsPage() {
     return (
       <>
         <NavTabs />
-        <main className="flex min-h-[80vh] items-center justify-center">
-          <p>Carregando...</p>
+        <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-10">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-8 w-56" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-24 w-full" />
         </main>
       </>
     );
@@ -149,7 +154,6 @@ export default function GoalsPage() {
               className="rounded border border-black/10 px-3 py-2 dark:border-white/20"
             />
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"
             disabled={saving}
@@ -164,7 +168,7 @@ export default function GoalsPage() {
             <p className="text-sm opacity-60">Nenhuma meta criada ainda.</p>
           ) : (
             goals.map((g) => {
-              const saved = savedSince(g.created_at);
+              const saved = savedSince(transactions, g.created_at);
               const pct = Math.max(0, Math.min(100, (saved / g.target_amount) * 100));
               return (
                 <div key={g.id} className="rounded-lg border border-black/10 p-4 dark:border-white/20">
