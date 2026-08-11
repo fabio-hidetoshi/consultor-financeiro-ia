@@ -41,11 +41,9 @@ export default function NavTabs() {
         </div>
         <button
           onClick={handleLogout}
-          title="Sair"
-          aria-label="Sair"
-          className="rounded p-2 text-lg opacity-60 hover:opacity-100"
+          className="text-sm underline opacity-60 hover:opacity-100"
         >
-          🚪
+          Sair
         </button>
       </nav>
     </header>
