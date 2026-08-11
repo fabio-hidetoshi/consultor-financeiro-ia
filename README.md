@@ -5,8 +5,8 @@ uma IA que responde com base nos meus dados financeiros reais — não é um cha
 genérico, é um consultor que sabe exatamente quanto entrou e saiu, em que
 categoria, e como estão minhas metas.
 
-**Demo ao vivo:** _em breve_
-**Login de teste:** peça acesso ou crie sua própria conta — é gratuito.
+**Demo ao vivo:** [consultor-financeiro-ia.vercel.app](https://consultor-financeiro-ia.vercel.app)
+**Login de teste:** crie sua própria conta — é gratuito, leva menos de um minuto.
 
 ![Dashboard](docs/dashboard.png)
 
