@@ -29,7 +29,7 @@ export default function LoginPage() {
       return;
     }
 
-    router.push("/connect");
+    router.push("/transactions");
   }
 
   return (

@@ -127,10 +127,10 @@ export default function DashboardPage() {
       <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
         <p>Nenhuma transação encontrada ainda.</p>
         <button
-          onClick={() => router.push("/connect")}
+          onClick={() => router.push("/transactions")}
           className="rounded bg-black px-4 py-2 text-white dark:bg-white dark:text-black"
         >
-          Conectar conta
+          Adicionar lançamento
         </button>
       </main>
     );

@@ -6,11 +6,6 @@ import { getUserFromRequest } from "@/lib/auth-server";
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
 async function buildFinancialContext(userId: string): Promise<string> {
-  const { data: accounts } = await supabaseServer
-    .from("accounts")
-    .select("name, type, balance, currency_code")
-    .eq("user_id", userId);
-
   const { data: transactions } = await supabaseServer
     .from("transactions")
     .select("description, amount, category, date")
@@ -19,7 +14,7 @@ async function buildFinancialContext(userId: string): Promise<string> {
     .limit(1000);
 
   if (!transactions || transactions.length === 0) {
-    return "O usuário ainda não conectou nenhuma conta bancária ou não tem transações registradas.";
+    return "O usuário ainda não cadastrou nenhum lançamento (receita ou despesa).";
   }
 
   const now = new Date();
@@ -48,9 +43,6 @@ async function buildFinancialContext(userId: string): Promise<string> {
   const fmt = (v: number) => v.toFixed(2);
 
   return [
-    "Contas do usuário:",
-    ...(accounts ?? []).map((a) => `- ${a.name} (${a.type}): saldo R$${fmt(a.balance)}`),
-    "",
     "Totais mensais (receita / despesa) dos últimos meses:",
     ...monthsSorted.map(([m, v]) => `- ${m}: receita R$${fmt(v.income)}, despesa R$${fmt(v.expense)}`),
     "",
