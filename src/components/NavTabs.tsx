@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 const TABS = [
   { href: "/transactions", label: "Lançamentos" },
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/goals", label: "Metas" },
 ];
 
 export default function NavTabs() {

@@ -6,12 +6,18 @@ import { getUserFromRequest } from "@/lib/auth-server";
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
 async function buildFinancialContext(userId: string): Promise<string> {
-  const { data: transactions } = await supabaseServer
-    .from("transactions")
-    .select("description, amount, category, date")
-    .eq("user_id", userId)
-    .order("date", { ascending: false })
-    .limit(1000);
+  const [{ data: transactions }, { data: goals }] = await Promise.all([
+    supabaseServer
+      .from("transactions")
+      .select("description, amount, category, date")
+      .eq("user_id", userId)
+      .order("date", { ascending: false })
+      .limit(1000),
+    supabaseServer
+      .from("goals")
+      .select("name, target_amount, target_date, created_at")
+      .eq("user_id", userId),
+  ]);
 
   if (!transactions || transactions.length === 0) {
     return "O usuário ainda não cadastrou nenhum lançamento (receita ou despesa).";
@@ -42,12 +48,27 @@ async function buildFinancialContext(userId: string): Promise<string> {
 
   const fmt = (v: number) => v.toFixed(2);
 
+  const goalsLines =
+    !goals || goals.length === 0
+      ? ["Nenhuma meta de economia cadastrada."]
+      : goals.map((g) => {
+          const createdDate = g.created_at.slice(0, 10);
+          const saved = transactions
+            .filter((t) => t.date >= createdDate)
+            .reduce((sum, t) => sum + t.amount, 0);
+          const pct = ((Math.max(0, saved) / g.target_amount) * 100).toFixed(0);
+          return `- ${g.name}: guardou R$${fmt(Math.max(0, saved))} de R$${fmt(g.target_amount)} (${pct}%)${g.target_date ? `, prazo ${g.target_date}` : ""}`;
+        });
+
   return [
     "Totais mensais (receita / despesa) dos últimos meses:",
     ...monthsSorted.map(([m, v]) => `- ${m}: receita R$${fmt(v.income)}, despesa R$${fmt(v.expense)}`),
     "",
     `Gastos por categoria no mês atual (${currentMonthKey}):`,
     ...categoriesSorted.map(([c, v]) => `- ${c}: R$${fmt(v)}`),
+    "",
+    "Metas de economia:",
+    ...goalsLines,
     "",
     "Transações mais recentes (até 40):",
     ...recentTransactions.map((t) => `- ${t.date} | ${t.description} | R$${fmt(t.amount)} | ${t.category ?? "Sem categoria"}`),

@@ -39,6 +39,22 @@ export default function DashboardPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [showTable, setShowTable] = useState(false);
 
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState(
+    new Date(now.getFullYear(), now.getMonth(), 1),
+  );
+  const selectedMonthKey = `${selectedMonth.getFullYear()}-${String(selectedMonth.getMonth() + 1).padStart(2, "0")}`;
+  const selectedMonthLabelRaw = selectedMonth.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+  const selectedMonthLabel =
+    selectedMonthLabelRaw.charAt(0).toUpperCase() + selectedMonthLabelRaw.slice(1);
+
+  function shiftMonth(delta: number) {
+    setSelectedMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
+  }
+
   useEffect(() => {
     async function load() {
       const { data: sessionData } = await supabase.auth.getSession();
@@ -61,19 +77,16 @@ export default function DashboardPage() {
     load();
   }, [router]);
 
-  const now = new Date();
-  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-
   const categoryTotals = useMemo(() => {
     const totals = new Map<string, number>();
     for (const t of transactions) {
       if (t.amount >= 0) continue;
-      if (!t.date.startsWith(currentMonthKey)) continue;
+      if (!t.date.startsWith(selectedMonthKey)) continue;
       const key = t.category ?? "Sem categoria";
       totals.set(key, (totals.get(key) ?? 0) + Math.abs(t.amount));
     }
     return totals;
-  }, [transactions, currentMonthKey]);
+  }, [transactions, selectedMonthKey]);
 
   const categoryColorByName = useMemo(() => {
     const names = [...categoryTotals.keys()].sort((a, b) => a.localeCompare(b));
@@ -101,7 +114,7 @@ export default function DashboardPage() {
     }
     const months: string[] = [];
     for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() - i, 1);
       months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
     }
     return months.map((key) => ({
@@ -109,7 +122,7 @@ export default function DashboardPage() {
       label: MONTH_LABELS[Number(key.slice(5, 7)) - 1],
       value: totals.get(key) ?? 0,
     }));
-  }, [transactions]);
+  }, [transactions, selectedMonth]);
 
   const totalThisMonth = categoryChartData.reduce((sum, r) => sum + r.value, 0);
   const formatBRL = (v: number) =>
@@ -144,20 +157,40 @@ export default function DashboardPage() {
     <>
       <NavTabs />
       <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10">
-      <header>
-        <h1 className="text-2xl font-semibold">Dashboard financeiro</h1>
-        <p className="mt-1 text-sm opacity-70">
-          Gasto total em {MONTH_LABELS[now.getMonth()]}: {" "}
-          <span className="font-medium">{formatBRL(totalThisMonth)}</span>
-        </p>
+      <header className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold">Dashboard financeiro</h1>
+          <p className="mt-1 text-sm opacity-70">
+            Gasto total: <span className="font-medium">{formatBRL(totalThisMonth)}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => shiftMonth(-1)}
+            aria-label="Mês anterior"
+            className="rounded border px-2 py-1 text-sm hover:opacity-70"
+          >
+            ‹
+          </button>
+          <span className="min-w-[9rem] text-center text-sm opacity-80">
+            {selectedMonthLabel}
+          </span>
+          <button
+            onClick={() => shiftMonth(1)}
+            aria-label="Próximo mês"
+            className="rounded border px-2 py-1 text-sm hover:opacity-70"
+          >
+            ›
+          </button>
+        </div>
       </header>
 
       <section>
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide opacity-60">
-          Gasto por categoria (mês atual)
+          Gasto por categoria
         </h2>
         {categoryChartData.length === 0 ? (
-          <p className="text-sm opacity-60">Sem gastos registrados este mês.</p>
+          <p className="text-sm opacity-60">Sem gastos registrados nesse mês.</p>
         ) : (
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={categoryChartData} layout="vertical" margin={{ left: 24 }}>
