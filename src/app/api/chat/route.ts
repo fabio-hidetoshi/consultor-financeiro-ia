@@ -24,6 +24,7 @@ async function buildFinancialContext(userId: string): Promise<string> {
   }
 
   const now = new Date();
+  const todayISO = now.toISOString().slice(0, 10);
   const monthlyTotals = new Map<string, { income: number; expense: number }>();
   const categoryTotalsThisMonth = new Map<string, number>();
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -61,7 +62,10 @@ async function buildFinancialContext(userId: string): Promise<string> {
         });
 
   return [
-    "Totais mensais (receita / despesa) dos últimos meses:",
+    `Hoje é ${todayISO}. O mês atual é ${currentMonthKey}.`,
+    "Algumas transações podem ter data futura (lançamentos recorrentes agendados) — não as conte como gasto já realizado do mês atual, apenas do mês em que estão datadas.",
+    "",
+    "Totais mensais (receita / despesa) por mês (histórico e agendado):",
     ...monthsSorted.map(([m, v]) => `- ${m}: receita R$${fmt(v.income)}, despesa R$${fmt(v.expense)}`),
     "",
     `Gastos por categoria no mês atual (${currentMonthKey}):`,
@@ -70,8 +74,11 @@ async function buildFinancialContext(userId: string): Promise<string> {
     "Metas de economia:",
     ...goalsLines,
     "",
-    "Transações mais recentes (até 40):",
-    ...recentTransactions.map((t) => `- ${t.date} | ${t.description} | R$${fmt(t.amount)} | ${t.category ?? "Sem categoria"}`),
+    "Transações mais recentes (até 40, pode incluir agendadas no futuro):",
+    ...recentTransactions.map(
+      (t) =>
+        `- ${t.date}${t.date > todayISO ? " (futuro)" : ""} | ${t.description} | R$${fmt(t.amount)} | ${t.category ?? "Sem categoria"}`,
+    ),
   ].join("\n");
 }
 
@@ -79,7 +86,8 @@ const SYSTEM_PROMPT = `Você é um consultor financeiro pessoal, conversando em 
 Responda SOMENTE com base nos dados financeiros fornecidos abaixo — nunca invente números.
 Seja direto e prático: dê números concretos, identifique padrões e sugira ações específicas.
 Se a pergunta não puder ser respondida com os dados disponíveis, diga isso claramente.
-Respostas curtas (poucos parágrafos), sem markdown pesado.`;
+Respostas curtas (poucos parágrafos), sem markdown pesado.
+Formate todo valor monetário no padrão brasileiro: "R$ 1.234,56" (ponto separando milhar, vírgula separando centavos), nunca "R$1234.56".`;
 
 export async function POST(req: NextRequest) {
   const user = await getUserFromRequest(req);
